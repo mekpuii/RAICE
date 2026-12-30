@@ -2,76 +2,68 @@
 
 Local dashboard for listening to the bran pipe of a rice mill and warning about screen leaks. Team project, 3rd place at Innowork AdvanTech 2026.
 
+It takes data from an ESP32 or ADAM-6017-D, classifies the state (S0–S7) and warning level (L0–L3/LF), calculates running hours and a health index, stores them in SQLite, and shows them live with a workflow diagram. Everything runs on your own computer. An internet connection is only needed for live weather and the first-time AI setup.
+
 - **Data in:** MQTT, USB serial or Modbus/TCP (ADAM-6017)
 - **Processing:** rule-based state machine and health index, a rule-and-statistics advisor, and an optional hook for a trained classifier (no trained model is included)
 - **Assistant:** chat with a local LLM through Ollama
 - **Stack:** Python, FastAPI, WebSocket, SQLite
 
-The default config runs in simulation mode, so the data shown is not real. Start with `run.bat` (Windows) or `./run.sh`.
+## Getting started
 
----
+- **Windows:** double-click `run.bat`. The first run creates `.venv` and installs the packages. Python 3.10+ is required.
+- **Linux/Mac:** run `./run.sh`.
+- The browser opens http://127.0.0.1:8765 automatically.
 
-# RAICE Dashboard (โลคอล, Python)
+**Simulation mode** is on by default (shown by a badge in the top corner), so you can see the screens right away. The data shown is not real. You can trigger simulated events in the "Machine details" tab.
 
-แดชบอร์ดโลคอลสำหรับระบบฟังเสียงท่อ bran ของเครื่องสีข้าว: รับข้อมูลจาก ESP32 / ADAM-6017-D
-จำแนกสถานะ S0–S7 ระดับเตือน L0–L3/LF คำนวณชั่วโมงเดินเครื่อง/ดัชนีสุขภาพ เก็บลง SQLite
-และแสดงผลสดพร้อม "แผนผังการทำงาน" ทั้งหมดรันบนเครื่องคุณ ไม่ต้องใช้อินเทอร์เน็ต
+## Connecting real hardware
 
-## เริ่มใช้งาน
-- Windows: ดับเบิลคลิก `run.bat` (ครั้งแรกจะสร้าง .venv และติดตั้งแพ็กเกจเอง) — ต้องมี Python 3.10+
-- Linux/Mac: `./run.sh`
-- เปิดเบราว์เซอร์ที่ http://127.0.0.1:8765 (จะเปิดให้อัตโนมัติ)
+Edit `config.toml` (the settings are commented in Thai) and restart.
 
-ค่าเริ่มต้นเปิด **โหมดจำลอง** (ป้าย "โหมดจำลอง" มุมบน) เพื่อดูหน้าจอได้ทันที ข้อมูลนั้นไม่ใช่ของจริง
-ลองปุ่มจำลองเหตุการณ์ได้ในแท็บ "รายละเอียดเครื่อง"
+1. Turn the simulator off: `[simulator] enabled = false`
+2. Enable at least one input:
+   - **MQTT** (main): set `[mqtt] enabled = true` and point it to Mosquitto. The ESP32 or Raspberry Pi sends JSON to `raice/<site>/<machine>/feat`, for example `{"rms_ratio":1.2,"impact_rate":3,"persist":0.2,"current_a":6.5,"temp_c":41.5}`. Temperature can be named `temp_c`, `temperature` or `temp`. When reading from an ADAM, set `field = "temp_c"` in `[[modbus.channels]]`.
+   - **USB serial:** `[serial] enabled = true`, `port = "auto"` (or COMx). The firmware prints one JSON line (or CSV line) per sample.
+   - **Modbus/TCP to ADAM-6017-D:** `[modbus] enabled = true`, then set the IP and `channels` to match the manual.
+3. Open the hardware and connection tab, press "Test connection", and use the MQTT sniffer to see what incoming messages look like. If the firmware uses different field names or topics, change `[field_map]` and `topic_regex`. No code change is needed.
 
-## ต่อฮาร์ดแวร์จริง
-แก้ `config.toml` (ทุกค่ามีคอมเมนต์) แล้วรีสตาร์ต:
-1. ปิดตัวจำลอง: `[simulator] enabled = false`
-2. เลือกช่องทางอย่างน้อยหนึ่งอย่าง
-   - **MQTT** (หลัก): `[mqtt] enabled = true` ชี้ไป Mosquitto; ESP32/Raspberry Pi ส่ง JSON ไปที่
-     `raice/<site>/<machine>/feat` เช่น `{"rms_ratio":1.2,"impact_rate":3,"persist":0.2,"current_a":6.5,"temp_c":41.5}` (อุณหภูมิใช้ชื่อ `temp_c` หรือ `temperature`/`temp`; ถ้าอ่านจาก ADAM ให้ตั้ง `field = "temp_c"` ใน `[[modbus.channels]]`)
-   - **USB Serial**: `[serial] enabled = true`, `port = "auto"` (หรือ COMx); firmware พิมพ์ JSON หนึ่งบรรทัดต่อ 1 ตัวอย่าง (หรือ CSV)
-   - **Modbus/TCP → ADAM-6017-D**: `[modbus] enabled = true` ใส่ IP และ `channels` ให้ตรงคู่มือ
-3. เปิดแท็บ "ฮาร์ดแวร์ / การเชื่อมต่อ" กด "ทดสอบการเชื่อมต่อ" และดู MQTT sniffer ว่าข้อความที่เข้ามาหน้าตาอย่างไร
-   ถ้าชื่อฟิลด์/หัวข้อของ firmware ต่างจากที่คาด แก้ `[field_map]` และ `topic_regex` ได้โดยไม่ต้องแก้โค้ด
+To test from a terminal: `python -m app.tools.hwcheck all`
 
-คำสั่งทดสอบจาก terminal: `python -m app.tools.hwcheck all`
+## Check before real use
 
-## สิ่งที่ต้องตรวจก่อนใช้จริง
-- รูปแบบ payload/หัวข้อจริงของ firmware (ผมยังไม่เห็น firmware จึงทำให้ปรับได้ด้วย config)
-- รีจิสเตอร์ของ ADAM-6017-D (function, address, ช่วงค่า) — ไม่มีการเดาในโค้ด
-- เกณฑ์ทั้งหมด (2.5 / 4.0 / เวลา L2-L3 ฯลฯ) เป็นค่าเริ่มต้น ต้องจูนด้วยข้อมูลหน้างาน
-- `cal_seconds` ใน config ตั้ง 20 เพื่อสาธิต ให้เปลี่ยนเป็น 120 เมื่อใช้จริง
-- v1 เป็น advisory: แดชบอร์ดแนะนำให้หยุด ไม่ได้สั่งตัดเครื่องเอง ไฟ/แตรทำงานจาก ESP32
-- แดชบอร์ดไม่มีระบบล็อกอิน ผูกกับ 127.0.0.1 เท่านั้น
+- The actual payload and topic format of the firmware. The dashboard was written without seeing the firmware, so these are configurable.
+- The ADAM-6017-D registers (function, address, value range). The code does not guess them.
+- All thresholds (2.5, 4.0, L2/L3 timing and so on) are starting values and must be tuned with data from the site.
+- `cal_seconds` is set to 20 for the demo. Change it to 120 for real use.
+- Version 1 is advisory only. The dashboard recommends stopping but does not cut power to the machine. The light and horn are driven by the ESP32.
+- The dashboard has no login, so it is bound to 127.0.0.1 only.
 
-## โครงสร้าง
-- `app/hw/` ตัวเชื่อมฮาร์ดแวร์ (mqtt_source, serial_source, modbus_source, simulator, parsing)
-- `app/analytics/` state machine, health index, hook สำหรับโมเดล ML (`ml.py`)
-- `app/engine.py` ศูนย์กลาง · `app/storage.py` SQLite · `app/server.py` FastAPI + WebSocket
-- `static/` หน้าเว็บ (ไม่พึ่ง CDN) · `tests/` ทดสอบ: `pip install -r requirements-dev.txt && pytest`
-- ส่งออกข้อมูลเทรนโมเดล: แท็บ "เหตุการณ์" → samples.csv / labels.csv
+## Project structure
 
-## ที่ปรึกษา (แท็บ "ที่ปรึกษา")
-แนะนำว่าตอนนี้ควร **เดินต่อ / ตรวจตะแกรง / หยุด / เปิดเครื่องสำรอง** ของเครื่อง A–B พร้อมเหตุผลทุกข้อ
-**เป็นคำแนะนำเท่านั้น ไม่ได้สั่งเปิด/ปิดเครื่อง**
-- **การวัดสด** ตัดสินหัวข้อหลัก (เช่น เครื่องที่ L3 = แนะนำหยุดและตรวจตะแกรง)
-- **เรียนรู้จากประวัติ (กฎ + สถิติ)**: คำนวณอัตราการรั่วแยกตามชั่วโมงของวัน, สภาพอากาศ (ความชื้น/ฝน/อุณหภูมิ)
-  และอุณหภูมิเครื่องเทียบค่ากลาง 24 ชม. ของเครื่องนั้นเอง กลุ่มจะถูกนำมาเพิ่มความเสี่ยงก็ต่อเมื่อมีตัวอย่าง ≥ `min_samples`
-  และสูงกว่าค่าเฉลี่ยของเครื่อง ≥ `lift_min` เท่า ถ้าข้อมูลน้อยจะบอกตรง ๆ ว่า "ข้อมูลยังไม่พอ"
-- **เวลาและสภาพอากาศสด**: ดึงจาก Open-Meteo (ฟรี ไม่ต้องมี API key, เงื่อนไขการใช้งานแบบไม่เชิงพาณิชย์) ทุก 10 นาที
-  และบันทึกลงฐานข้อมูลเพื่อใช้เรียนรู้ **ต้องตั้งพิกัดโรงสีที่ `[weather] latitude/longitude` ใน config.toml**
-  (ค่าเริ่มต้นเป็นกรุงเทพฯ) เครื่องที่รันต้องต่ออินเทอร์เน็ต ถ้าต่อไม่ได้จะแจ้งและใช้ค่าล่าสุด
-- ค่าทั้งหมดในหัวข้อ `[advisor]` เป็นค่าเริ่มต้นสำหรับปรับจูน และสหสัมพันธ์ที่เรียนรู้ได้ไม่ได้พิสูจน์สาเหตุ
-- เก็บประวัติ 30 วัน (`storage.retention_days`) ยิ่งสะสมนาน สถิติยิ่งน่าเชื่อถือ ข้อมูลจำลองไม่ควรใช้สรุปอะไรเกี่ยวกับโรงสีจริง
+- `app/hw/`: hardware connectors (MQTT, serial, Modbus, simulator, parsing)
+- `app/analytics/`: state machine, health index and the ML model hook (`ml.py`)
+- `app/engine.py`: core engine, `app/storage.py`: SQLite, `app/server.py`: FastAPI and WebSocket
+- `static/`: web pages (no CDN needed)
+- `tests/`: run with `pip install -r requirements-dev.txt && pytest`
+- To export model training data, use the events tab to get `samples.csv` and `labels.csv`.
 
-## คุยกับฟักทอง (แชทโมเดลโลคอล)
-ปุ่มมุมขวาล่างของ dashboard เปิดแชทกับฟักทอง คุยได้เฉพาะเรื่องข้าวสาร โรงสี และสถานะเครื่อง
-(ฟักทองเห็นสถานะสดจาก advisor)
+## Advisor
 
-1. ดับเบิลคลิก `setup_ai.bat` (Windows) หรือรัน `./setup_ai.sh` (Mac/Linux/Pi) ครั้งเดียว: ติดตั้ง Ollama + โหลดโมเดล Qwen2.5 3B (~1.9 GB ฟรี) ใช้แรมราว 3 GB; เครื่องแรมน้อย/Pi 4 ใช้ `qwen2.5:1.5b` (แก้ `model` ใน config.toml)
-2. ปรับ `[chat]` ใน `config.toml` ถ้าใช้โมเดลอื่น หรือ `api = "openai"` สำหรับเซิร์ฟเวอร์ที่เข้ากันได้กับ OpenAI
-3. หัวแชทจะบอกว่าต่อโมเดลได้หรือไม่ ถ้าไม่ได้จะตอบด้วยคำตอบสำเร็จรูป (ไทย/EN/中文)
+The "Advisor" tab suggests whether machines A and B should **keep running, have the screen checked, stop, or hand over to the standby machine**, with a reason for each. **These are suggestions only. It never starts or stops a machine.**
 
-ข้อควรรู้: ข้อมูลไม่ออกนอกเครื่อง · โมเดลเล็กอาจตอบผิด ให้ตรวจเครื่องจริงเสมอ · ฟักทองเตือนเท่านั้น ไม่สั่งหยุดเครื่อง
+- **Live readings** decide the main advice. For example, a machine at L3 gets "stop and check the screen".
+- **Learning from history (rules and statistics):** leak rates are calculated by hour of day, weather (humidity, rain, temperature) and machine temperature against that machine's own 24-hour median. A group only raises the risk when it has at least `min_samples` samples and is at least `lift_min` times the machine's average. If there is too little data, it says so.
+- **Live time and weather:** fetched from Open-Meteo every 10 minutes (free, no API key, non-commercial terms) and saved for learning. Set the mill's location in `[weather] latitude/longitude` in `config.toml` (the default is Bangkok). If there is no connection, it says so and uses the last values.
+- All `[advisor]` settings are starting values for tuning. Learned correlations do not prove cause.
+- History is kept for 30 days (`storage.retention_days`). More data makes the statistics more reliable. Do not draw conclusions about a real mill from simulated data.
+
+## Chat with Fakthong (local model)
+
+The button at the bottom right of the dashboard opens a chat with Fakthong ("pumpkin"). It only talks about rice, the mill and machine status, and can see the advisor's live status.
+
+1. Double-click `setup_ai.bat` (Windows) or run `./setup_ai.sh` (Mac, Linux or Pi) once. This installs Ollama and downloads the Qwen2.5 3B model (about 1.9 GB, free), which needs around 3 GB of RAM. On a low-memory machine or a Pi 4, use `qwen2.5:1.5b` (change `model` in `config.toml`).
+2. Change `[chat]` in `config.toml` to use another model, or set `api = "openai"` for an OpenAI-compatible server.
+3. The chat header shows whether the model is connected. If it is not, you get ready-made answers (Thai, English or Chinese).
+
+**Note:** chat data stays on your computer. A small model can be wrong, so always check the real machine. Fakthong only warns and never stops a machine.
