@@ -1,0 +1,7 @@
+fastapi>=0.110
+uvicorn[standard]>=0.29
+websockets>=12
+paho-mqtt>=2.0
+pyserial>=3.5
+pymodbus>=3.6
+tomli>=2.0; python_version < "3.11"

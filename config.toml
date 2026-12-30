@@ -1,0 +1,80 @@
+# RiceFlow dashboard — ตัวอย่าง config (ค่าที่ไม่ได้ใส่จะใช้ค่าเริ่มต้นในโค้ด)
+# ค่าเกณฑ์ทั้งหมดเป็น "ค่าเริ่มต้นสำหรับปรับจูน" ต้องปรับด้วยข้อมูลหน้างานจริง
+
+[site]
+id = "demo-mill"
+name = "Demo Rice Mill"
+
+[server]
+host = "127.0.0.1"      # อย่าเปลี่ยนเป็น 0.0.0.0 ถ้าไม่จำเป็น (แดชบอร์ดไม่มีระบบล็อกอิน)
+port = 8765
+open_browser = true
+
+# ---------- โหมดจำลอง: ปิดเมื่อต่อฮาร์ดแวร์จริง ----------
+[simulator]
+enabled = true
+
+# ---------- MQTT (ช่องทางหลัก: ESP32 -> Mosquitto -> แดชบอร์ด) ----------
+[mqtt]
+enabled = false         # เปิดเมื่อมี Mosquitto
+host = "127.0.0.1"
+port = 1883
+username = ""
+password = ""
+subscribe = ["raice/#"]
+# หาก firmware ใช้หัวข้อต่างจาก raice/<site>/<machine>/feat ให้แก้ topic_regex
+# หรือกำหนด default_machine ถ้าหัวข้อไม่มีชื่อเครื่อง
+# topic_regex = '^raice/(?P<site>[^/]+)/(?P<machine>[^/]+)/(?P<kind>feat|event|state|health|ack)$'
+# default_machine = "vta12-1a"
+
+# ---------- USB Serial (ทดสอบบนโต๊ะ) ----------
+[serial]
+enabled = false
+port = "auto"           # หรือ "COM3" / "/dev/ttyUSB0"
+baud = 115200
+machine = "vta12-1a"
+
+# ---------- Modbus/TCP -> ADAM-6017-D ----------
+# ต้องตรวจ function / address / ช่วงค่า กับคู่มือ ADAM-6017-D ก่อนใช้งานจริง
+[modbus]
+enabled = false
+host = "192.168.1.10"
+port = 502
+unit_id = 1
+poll_ms = 500
+function = "holding"    # "holding" | "input"
+start_address = 0
+count = 8
+raw_min = 0
+raw_max = 65535
+channels = [
+  # { channel = 0, machine = "vta12-1a", field = "current_a", eng_min = 0.0, eng_max = 20.0 },
+]
+
+# ---------- เกณฑ์วิเคราะห์ (ปรับจูนภายหลัง) ----------
+[analytics]
+minor_ratio = 2.5
+severe_ratio = 4.0
+severe_ticks = 3
+cal_seconds = 20      # ตั้ง 120 เมื่อใช้งานจริง (เวลาเรียนรู้ baseline) — 20 เพื่อให้ดูโหมดจำลองเร็ว
+l2_after_s = 10
+l3_after_s = 5
+deescalate_s = 30
+
+# ---------- แปลงชื่อฟิลด์ถ้า firmware ใช้ชื่อไม่เหมือนกัน ----------
+# [field_map]
+# rms_ratio = ["rms_ratio", "ratio", "r"]
+
+# ---- คุยกับฟักทอง (แชทเรื่องข้าวสาร ใช้โมเดลโลคอล ไม่ส่งข้อมูลออกเน็ต) ----
+# ติดตั้ง: https://ollama.com แล้วรัน  ollama pull qwen2.5:3b (หรือรัน setup_ai.bat / setup_ai.sh)
+# Pi 4 ใช้ qwen2.5:1.5b ; PC แรมน้อยใช้ qwen2.5:3b หรือ gemma2:2b
+# ถ้าไม่มีโมเดล ฟักทองจะตอบด้วยคำตอบสำเร็จรูปแทน
+[chat]
+enabled = true
+api = "ollama"            # หรือ "openai" สำหรับ llama.cpp / LM Studio (/v1/chat/completions)
+base_url = "http://127.0.0.1:11434"
+model = "qwen2.5:3b"
+temperature = 0.3
+max_tokens = 150
+timeout_s = 180
+history = 8
