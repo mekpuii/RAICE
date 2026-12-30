@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RAICE · Advanced Tech Dashboard</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 9.5c0-2.6 1.2-4.6 3.6-5.6" stroke="#5aa845" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M19.6 7.2c2-1.6 4-1.4 5-.6-.6 2-2.9 2.8-5 .6z" fill="#5aa845"/><ellipse cx="9.2" cy="19.5" rx="6.4" ry="8.6" fill="#d96f00"/><ellipse cx="22.8" cy="19.5" rx="6.4" ry="8.6" fill="#d96f00"/><ellipse cx="16" cy="19.5" rx="6.2" ry="9.6" fill="#f28500"/><path d="M12.4 12.2c-1.4 4.6-1.4 10.6 0 15.2M19.6 12.2c1.4 4.6 1.4 10.6 0 15.2" stroke="#b85c00" stroke-width="1.1" fill="none" opacity=".75"/></svg>
+    <div>RAICE <small>Advanced Tech</small></div>
+  </div>
+  <div class="site" id="siteName">—</div>
+  <span class="badge sim hidden" id="simBadge" title="ข้อมูลที่เห็นเป็นข้อมูลจำลอง ไม่ใช่จากเครื่องจริง">โหมดจำลอง</span>
+  <div class="chips" id="srcChips"></div>
+  <div class="spacer"></div>
+  <div class="langsw" role="group" aria-label="Language" data-no-i18n>
+    <button type="button" data-lang="th">ไทย</button><button type="button" data-lang="en">EN</button><button type="button" data-lang="zh">中文</button>
+  </div>
+  <button class="btn ghost small" id="soundBtn">เสียงเตือน: ปิด</button>
+  <div id="clock">--:--:--</div>
+  <div class="dot" id="wsDot" title="การเชื่อมต่อกับ server"></div>
+</header>
+
+<div id="alarmBanner" class="alarm hidden"></div>
+
+<nav class="tabs" id="tabs">
+  <button class="tab-btn active" data-tab="overview">ภาพรวม</button>
+  <button class="tab-btn" data-tab="machine">รายละเอียดเครื่อง</button>
+  <button class="tab-btn" data-tab="workflow">แผนผังการทำงาน</button>
+  <button class="tab-btn" data-tab="advisor">ที่ปรึกษา</button>
+  <button class="tab-btn" data-tab="events">เหตุการณ์ / ป้ายกำกับ</button>
+  <button class="tab-btn" data-tab="hardware">ฮาร์ดแวร์ / การเชื่อมต่อ</button>
+</nav>
+
+<main>
+  <!-- ============ OVERVIEW ============ -->
+  <section id="tab-overview" class="tab">
+    <div class="panel advbar" id="advBar" title="กดเพื่อดูรายละเอียดที่ปรึกษา"></div>
+    <div class="kpis" id="kpis"></div>
+    <div class="grid" id="cards"></div>
+  </section>
+
+  <!-- ============ MACHINE DETAIL ============ -->
+  <section id="tab-machine" class="tab hidden">
+    <div class="mchips" id="mchips"></div>
+    <div class="panel" style="margin-bottom:14px">
+      <div class="bigstate">
+        <div class="sbox" id="mState">—</div>
+        <div>
+          <div><span class="badge" id="mLevel">—</span> <b id="mAdvice"></b></div>
+          <div class="muted" id="mReason" style="margin-top:4px"></div>
+          <div class="muted" id="mMeta" style="margin-top:2px;font-size:12.5px"></div>
+        </div>
+        <div class="spacer"></div>
+        <div class="btnrow">
+          <button class="btn primary" id="mAck">รับทราบ…</button>
+          <button class="btn" id="mReset">รีเซ็ตอายุตะแกรง</button>
+        </div>
+      </div>
+      <div style="margin-top:12px"><div class="muted" style="font-size:12px;margin-bottom:4px">ไทม์ไลน์สถานะ (30 นาทีล่าสุด)</div><canvas class="tl" id="mTimeline"></canvas></div>
+    </div>
+
+    <div class="filters">
+      <span class="muted">ช่วงเวลากราฟ:</span>
+      <select id="rangeSel">
+        <option value="120">2 นาที</option>
+        <option value="300" selected>5 นาที</option>
+        <option value="900">15 นาที</option>
+        <option value="3600">1 ชั่วโมง</option>
+        <option value="21600">6 ชั่วโมง</option>
+      </select>
+      <span class="muted" id="rangeNote"></span>
+    </div>
+
+    <div class="cols c2">
+      <div class="panel"><h3>RMS ratio <small>เทียบ baseline · เส้นประ = เกณฑ์น้อย / มาก</small></h3><canvas class="chart" id="chR"></canvas><div class="legend" id="stateLegend"></div></div>
+      <div class="panel"><h3>Impact rate <small>การกระแทกต่อวินาที</small></h3><canvas class="chart" id="chI"></canvas></div>
+      <div class="panel"><h3>กระแสมอเตอร์ <small>A (จาก CT ผ่าน ADAM — ถ้ามี)</small></h3><canvas class="chart short" id="chC"></canvas></div>
+      <div class="panel"><h3>อุณหภูมิ <small>°C (จากเซนเซอร์อุณหภูมิ — ถ้ามี)</small></h3><canvas class="chart short" id="chT"></canvas></div>
+      <div class="panel"><h3>พลังงานรายย่านความถี่ <small>สัดส่วน 0–4 kHz</small></h3><canvas class="chart short" id="chB"></canvas></div>
+    </div>
+
+    <div class="cols c3" style="margin-top:14px">
+      <div class="panel"><h3>ฟีเจอร์ล่าสุด</h3><div class="kv" id="mFeat"></div></div>
+      <div class="panel"><h3>สุขภาพเครื่อง <small>สูตรอย่างง่าย อ่านเข้าใจได้</small></h3><div class="kv" id="mHealth"></div>
+        <div class="muted" style="font-size:12px;margin-top:8px">ดัชนี = 100 − min(60, 0.5·นาทีรั่วน้อย + 2·นาทีรั่วมาก ใน 24 ชม.) − min(30, 5·จำนวนเหตุการณ์รั่ว) ยังไม่ใช่การพยากรณ์อายุคงเหลือ</div></div>
+      <div class="panel"><h3>จำลองเหตุการณ์ <small id="simNote">ใช้ได้เมื่อเปิดโหมดจำลอง</small></h3><div class="btnrow" id="simBtns"></div></div>
+    </div>
+  </section>
+
+  <!-- ============ WORKFLOW ============ -->
+  <section id="tab-workflow" class="tab hidden">
+    <div class="wf-wrap">
+      <div>
+        <div class="panel" style="margin-bottom:14px">
+          <h3>แผนผังการทำงาน (สด) <small>คลิกกล่องเพื่อดูรายละเอียด · เส้นเคลื่อนไหว = มีข้อมูลไหล</small></h3>
+          <svg class="wf" id="wfSvg" viewBox="0 0 1180 640" role="img" aria-label="แผนผังการไหลของข้อมูล"></svg>
+        </div>
+        <div class="panel">
+          <h3>แผนภาพสถานะ <small>เครื่อง:
+            <select id="wfMachine"></select></small></h3>
+          <svg class="wf" id="stSvg" viewBox="0 0 1180 430" role="img" aria-label="แผนภาพสถานะ S0 ถึง S7"></svg>
+          <div style="margin-top:10px"><div class="muted" style="font-size:12px;margin-bottom:4px">เวลาที่อยู่ในแต่ละสถานะ (ไทม์ไลน์ 30 นาทีล่าสุด)</div><canvas class="tl" id="wfTimeline"></canvas></div>
+        </div>
+      </div>
+      <aside class="panel sidepanel" id="wfSide"><h3>รายละเอียด</h3><div class="muted">คลิกกล่องในแผนผังเพื่อดูสถานะและค่าตั้งต้น</div></aside>
+    </div>
+  </section>
+
+  <!-- ============ ADVISOR ============ -->
+  <section id="tab-advisor" class="tab hidden">
+    <div class="adv-top">
+      <div class="panel" id="advHead"></div>
+      <div class="panel" id="advWx"></div>
+    </div>
+    <div class="cols c2" style="margin-top:14px">
+      <div class="panel"><h3>ควรทำอะไรตอนนี้ <small id="advDisc"></small></h3><div id="advSteps"></div></div>
+      <div class="panel"><h3>ความเสี่ยงรายเครื่อง <small>0–100 คำนวณจากเหตุผลที่แสดงทุกข้อ</small></h3><div id="advMachines"></div></div>
+    </div>
+    <div class="panel" style="margin-top:14px">
+      <h3>สิ่งที่ระบบเรียนรู้จากฐานข้อมูล <small id="learnMeta"></small></h3>
+      <div class="filters"><span class="muted">เครื่อง:</span><select id="learnMachine"></select>
+        <button class="btn small" id="learnRecompute">คำนวณใหม่</button></div>
+      <div class="cols c2">
+        <div><div class="muted" style="font-size:12px;margin-bottom:4px">สัดส่วนเวลาที่รั่ว แยกตามชั่วโมงของวัน (แท่งทึบ = ข้อมูลพอและสูงกว่าค่าเฉลี่ยชัดเจน)</div><canvas class="chart short" id="learnHours"></canvas></div>
+        <div><div class="muted" style="font-size:12px;margin-bottom:4px">แยกตามสภาพอากาศ</div><div class="scroll" style="max-height:200px"><table class="t" id="learnWx"></table></div></div>
+      </div>
+      <div class="muted" id="learnNote" style="font-size:12.5px;margin-top:10px"></div>
+    </div>
+  </section>
+
+  <!-- ============ EVENTS ============ -->
+  <section id="tab-events" class="tab hidden">
+    <div class="panel">
+      <div class="filters">
+        <select id="evMachine"><option value="">ทุกเครื่อง</option></select>
+        <select id="evLevel"><option value="">ทุกระดับ</option><option>L2</option><option>L3</option><option>LF</option></select>
+        <label><input type="checkbox" id="evUnacked"> เฉพาะที่ยังไม่รับทราบ</label>
+        <span class="spacer"></span>
+        <a class="btn small" href="/api/export/labels.csv">ส่งออกป้ายกำกับ (labels.csv)</a>
+        <a class="btn small" href="/api/export/samples.csv?hours=24">ส่งออกฟีเจอร์ 24 ชม. (samples.csv)</a>
+      </div>
+      <div class="scroll"><table class="t" id="evTable"></table></div>
+      <div class="muted" style="font-size:12px;margin-top:8px">ทุกครั้งที่ผู้ปฏิบัติงานกดรับทราบพร้อมเหตุผล ระบบจะเก็บเป็น <b>ป้ายกำกับ (ground truth)</b> สำหรับเทรนโมเดลภายหลัง ตามแผนข้อมูลภาคสนามในหัวข้อ 9.2 ของ proposal</div>
+    </div>
+  </section>
+
+  <!-- ============ HARDWARE ============ -->
+  <section id="tab-hardware" class="tab hidden">
+    <div class="src-grid" id="srcGrid"></div>
+    <div class="cols c2" style="margin-top:14px">
+      <div class="panel">
+        <h3>MQTT sniffer <small>ข้อความดิบล่าสุดจากทุก source — ใช้ดูว่า firmware ส่งหัวข้อ/รูปแบบอะไรมา</small></h3>
+        <div class="filters"><input type="text" id="rawQ" placeholder="กรอง (topic หรือเนื้อหา)"><label><input type="checkbox" id="rawPause"> หยุดชั่วคราว</label></div>
+        <div class="scroll" style="max-height:380px"><table class="t" id="rawTable"></table></div>
+      </div>
+      <div class="panel">
+        <h3>ทดสอบโดยไม่ต้องมี ESP32 <small>ส่งข้อมูลเข้า broker เอง</small></h3>
+        <div class="muted" style="font-size:12.5px">เปิดอีก terminal แล้วรัน (ต้องมี Mosquitto) เพื่อดูว่าแดชบอร์ดตอบสนอง — ปิดโหมดจำลองก่อนถ้าไม่ต้องการให้ข้อมูลปนกัน</div>
+        <pre class="code" id="mqttExample"></pre>
+        <h3 style="margin-top:12px">พอร์ต serial บนเครื่องนี้ <button class="btn small" id="portsBtn">ค้นหาใหม่</button></h3>
+        <div id="portsBox" class="muted">กด "ค้นหาใหม่"</div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<dialog id="ackDialog">
+  <h3 id="ackTitle">รับทราบเหตุการณ์</h3>
+  <div class="muted" id="ackWhat" style="font-size:13px"></div>
+  <label for="ackReason">ผลการตรวจ (เก็บเป็นป้ายกำกับ)</label>
+  <select id="ackReason"></select>
+  <label for="ackBy">ผู้ปฏิบัติงาน</label>
+  <input type="text" id="ackBy" placeholder="ชื่อ (ไม่บังคับ)">
+  <label for="ackNote">หมายเหตุ</label>
+  <input type="text" id="ackNote" placeholder="เช่น ตะแกรงฉีกที่มุมซ้าย">
+  <div class="btnrow" style="margin-top:14px;justify-content:flex-end">
+    <button class="btn" id="ackCancel">ยกเลิก</button>
+    <button class="btn primary" id="ackOk">บันทึกการรับทราบ</button>
+  </div>
+</dialog>
+<div id="toasts"></div>
+
+<script src="/static/i18n_dict.js"></script>
+<script src="/static/i18n.js"></script>
+<script src="/static/util.js"></script>
+<script src="/static/charts.js"></script>
+<script src="/static/workflow.js"></script>
+<script src="/static/app.js"></script>
+<script src="/static/chat.js"></script>
+</body>
+</html>
